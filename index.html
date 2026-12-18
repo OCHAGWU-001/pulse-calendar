@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulse Calendar — offline planner</title>
+<meta name="description" content="A fast offline calendar with month, week and agenda views, colour categories, Nigerian public holidays, search and reminders.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">◉</span>
+    <div><h1>Pulse Calendar</h1><p>Offline planner · your data stays on this device</p></div>
+  </div>
+  <div class="top-actions">
+    <input id="search" type="search" placeholder="Search events…" aria-label="Search events">
+    <button id="todayBtn" class="ghost">Today</button>
+    <button id="addBtn" class="primary">＋ New event</button>
+  </div>
+</header>
+
+<div id="reminder" class="reminder" hidden></div>
+
+<main>
+  <section class="card calendar-card">
+    <div class="cal-head">
+      <button id="prevBtn" class="nav" aria-label="Previous">‹</button>
+      <h2 id="title"></h2>
+      <button id="nextBtn" class="nav" aria-label="Next">›</button>
+      <div class="views" role="tablist">
+        <button data-view="month" class="on">Month</button>
+        <button data-view="week">Week</button>
+        <button data-view="agenda">Agenda</button>
+      </div>
+    </div>
+    <div id="grid"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <aside>
+    <section class="card">
+      <h3 id="dayTitle">Selected day</h3>
+      <p id="dayHoliday" class="holiday" hidden></p>
+      <ul id="dayEvents" class="events"></ul>
+      <button id="addOnDay" class="ghost wide">＋ Add event this day</button>
+    </section>
+    <section class="card">
+      <h3>Coming up</h3>
+      <ul id="upcoming" class="events"></ul>
+    </section>
+    <section class="card stats">
+      <h3 id="statsTitle">This month</h3>
+      <div class="stat-row"><div><strong id="statTotal">0</strong><span>events</span></div>
+      <div><strong id="statBusy">0</strong><span>busy days</span></div></div>
+      <div id="statCats"></div>
+      <div class="io">
+        <button id="exportBtn" class="ghost">Export JSON</button>
+        <label class="ghost file">Import<input id="importFile" type="file" accept="application/json" hidden></label>
+      </div>
+    </section>
+  </aside>
+</main>
+<footer>Built by Isaac Ochagwu Ijachi · Works fully offline · Fixed-date Nigerian holidays shown; movable feasts are announced yearly.</footer>
+
+<dialog id="editor">
+  <form method="dialog" id="editorForm">
+    <h3 id="editorTitle">New event</h3>
+    <label>Title<input id="fTitle" required maxlength="120" placeholder="e.g. TS Academy class"></label>
+    <div class="row">
+      <label>Date<input id="fDate" type="date" required></label>
+      <label>Category<select id="fCategory"></select></label>
+    </div>
+    <div class="row">
+      <label>Start<input id="fTime" type="time"></label>
+      <label>End<input id="fEnd" type="time"></label>
+    </div>
+    <label>Location<input id="fLocation" maxlength="120" placeholder="Optional"></label>
+    <label>Notes<textarea id="fNotes" rows="3" maxlength="500" placeholder="Optional"></textarea></label>
+    <p id="formError" class="error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" id="deleteBtn" class="danger" hidden>Delete</button>
+      <span class="spacer"></span>
+      <button type="button" id="cancelBtn" class="ghost">Cancel</button>
+      <button type="submit" class="primary">Save event</button>
+    </div>
+  </form>
+</dialog>
+<script src="calendar-core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
