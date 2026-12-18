@@ -46,3 +46,6 @@ the Android app and the Node tests.
 - Home-screen widget
 
 Built by **Isaac Ochagwu Ijachi** 🇳🇬
+
+## Portfolio
+Part of Isaac Ochagwu Ijachi's daily app builds (Dec 2026): vanilla JS offline-first app, shared core logic, Node tests, Android APK.
