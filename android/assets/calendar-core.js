@@ -1,0 +1,96 @@
+/* Pulse Calendar — pure date/event logic (browser + Node). No dependencies. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PulseCore = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const pad = n => String(n).padStart(2, '0');
+  const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const sameDay = (a, b) => keyOf(a) === keyOf(b);
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  /* 42-cell (6×7) month grid, weeks starting Sunday. */
+  function monthGrid(year, month) {
+    const first = new Date(year, month, 1);
+    const start = addDays(first, -first.getDay());
+    return Array.from({ length: 42 }, (_, i) => {
+      const date = addDays(start, i);
+      return { date, key: keyOf(date), inMonth: date.getMonth() === month, day: date.getDate() };
+    });
+  }
+  function weekOf(date) {
+    const start = addDays(date, -date.getDay());
+    return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  }
+  function shiftMonth(year, month, delta) {
+    const d = new Date(year, month + delta, 1);
+    return { year: d.getFullYear(), month: d.getMonth() };
+  }
+  /* Fixed-date Nigerian public holidays. Movable feasts (Eid, Easter) are
+     announced yearly and intentionally not hard-coded. */
+  const NG_HOLIDAYS = {
+    '01-01': "New Year's Day", '05-01': 'Workers\u2019 Day', '06-12': 'Democracy Day',
+    '10-01': 'Independence Day', '12-25': 'Christmas Day', '12-26': 'Boxing Day'
+  };
+  const holidayFor = key => NG_HOLIDAYS[key.slice(5)] || null;
+
+  const CATEGORIES = {
+    work:     { label: 'Work',     color: '#38bdf8' },
+    study:    { label: 'Study',    color: '#a78bfa' },
+    personal: { label: 'Personal', color: '#34d399' },
+    health:   { label: 'Health',   color: '#fb7185' },
+    money:    { label: 'Money',    color: '#fbbf24' },
+    social:   { label: 'Social',   color: '#f472b6' }
+  };
+
+  function validateEvent(e) {
+    const errors = [];
+    if (!e || !String(e.title || '').trim()) errors.push('Title is required.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) errors.push('A valid date is required.');
+    if (e.time && !/^\d{2}:\d{2}$/.test(e.time)) errors.push('Time must be HH:MM.');
+    if (e.endTime && e.time && e.endTime <= e.time) errors.push('End time must be after start time.');
+    if (e.category && !CATEGORIES[e.category]) errors.push('Unknown category.');
+    return errors;
+  }
+  const byDateTime = (a, b) =>
+    a.date.localeCompare(b.date) || (a.time || '99:99').localeCompare(b.time || '99:99') ||
+    a.title.localeCompare(b.title);
+  const eventsOn = (events, key) => events.filter(e => e.date === key).sort(byDateTime);
+  function upcoming(events, fromKey, limit = 8) {
+    return events.filter(e => e.date >= fromKey).sort(byDateTime).slice(0, limit);
+  }
+  function searchEvents(events, query) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return [];
+    return events.filter(e => [e.title, e.notes, e.location, CATEGORIES[e.category]?.label]
+      .some(v => String(v || '').toLowerCase().includes(q))).sort(byDateTime);
+  }
+  /* Events starting within `withinMinutes` of `now` (for in-app reminders). */
+  function dueSoon(events, now, withinMinutes = 60) {
+    return events.filter(e => {
+      if (!e.time) return false;
+      const start = parseKey(e.date);
+      const [h, m] = e.time.split(':').map(Number);
+      start.setHours(h, m, 0, 0);
+      const diff = (start - now) / 60000;
+      return diff >= 0 && diff <= withinMinutes;
+    }).sort(byDateTime);
+  }
+  function monthStats(events, year, month) {
+    const prefix = `${year}-${pad(month + 1)}-`;
+    const inMonth = events.filter(e => e.date.startsWith(prefix));
+    const byCategory = {};
+    for (const e of inMonth) byCategory[e.category || 'personal'] = (byCategory[e.category || 'personal'] || 0) + 1;
+    return { total: inMonth.length, busyDays: new Set(inMonth.map(e => e.date)).size, byCategory };
+  }
+  const prettyDate = key => {
+    const d = parseKey(key);
+    return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  };
+  return { pad, keyOf, parseKey, addDays, sameDay, MONTHS, DAYS, monthGrid, weekOf,
+           shiftMonth, holidayFor, NG_HOLIDAYS, CATEGORIES, validateEvent, byDateTime,
+           eventsOn, upcoming, searchEvents, dueSoon, monthStats, prettyDate };
+});
