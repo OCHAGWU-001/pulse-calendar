@@ -16,6 +16,7 @@ tracking, your events never leave your device.
   within the hour
 - **Monthly stats** — event count, busy days and a per-category breakdown
 - **Export / import JSON** so you can back up or move your events
+- **Export .ics** (iCalendar) to import events into Google/Apple Calendar
 - **Keyboard shortcut:** press `N` for a new event; double-click a day to add
   an event on it
 - Responsive layout with a dot view on small screens
@@ -31,7 +32,7 @@ build it with `android/build-apk.sh` (needs JDK 17 + Android SDK build-tools 34)
 ## Tests
 
 ```bash
-node tests/test_core.js   # 12 tests for the pure date/event logic
+node tests/test_core.js   # 13 tests for the pure date/event logic
 ```
 
 All date maths (month grids, week boundaries, leap years, holidays, search,

@@ -159,6 +159,12 @@ $('exportBtn').onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(events, null, 2)], { type: 'application/json' }));
   a.download = 'pulse-calendar-events.json'; a.click(); URL.revokeObjectURL(a.href);
 };
+$('icsBtn').onclick = () => {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([C.toICS(events, stamp)], { type: 'text/calendar' }));
+  a.download = 'pulse-calendar-events.ics'; a.click(); URL.revokeObjectURL(a.href);
+};
 $('importFile').onchange = async e => {
   try {
     const list = JSON.parse(await e.target.files[0].text());

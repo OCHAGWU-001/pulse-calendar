@@ -58,4 +58,12 @@ t('monthStats counts totals, busy days, categories', () => {
   assert.strictEqual(s.byCategory.study, 1);
 });
 t('prettyDate', () => assert.strictEqual(C.prettyDate('2026-12-18'), 'Fri, 18 December 2026'));
+t('toICS builds a valid iCalendar with escaping', () => {
+  const ics = C.toICS([{ id: '9', title: 'Class; CCE, 512', date: '2026-12-20', time: '09:00',
+    endTime: '11:00', location: 'ATBU', notes: 'Bring laptop' }], '20261219T100000Z');
+  assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n'));
+  assert.ok(ics.includes('DTSTART:20261220T090000'));
+  assert.ok(ics.includes('SUMMARY:Class\\; CCE\\, 512'));
+  assert.ok(ics.trimEnd().endsWith('END:VCALENDAR'));
+});
 console.log(`\n${n} tests passed`);

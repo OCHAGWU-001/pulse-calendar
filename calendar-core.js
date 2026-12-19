@@ -86,11 +86,31 @@
     for (const e of inMonth) byCategory[e.category || 'personal'] = (byCategory[e.category || 'personal'] || 0) + 1;
     return { total: inMonth.length, busyDays: new Set(inMonth.map(e => e.date)).size, byCategory };
   }
+  // iCalendar (RFC 5545) export so events import into Google/Apple Calendar.
+  const icsEscape = t => String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;')
+    .replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  function toICS(events, stamp) {
+    const dt = (date, time) => date.replace(/-/g, '') + 'T' + (time || '09:00').replace(':', '') + '00';
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pulse Calendar//Isaac Ochagwu Ijachi//EN',
+      'CALSCALE:GREGORIAN'];
+    for (const e of [...events].sort(byDateTime)) {
+      lines.push('BEGIN:VEVENT', `UID:${e.id}@pulse-calendar`,
+        `DTSTAMP:${stamp || '20260101T000000Z'}`,
+        `DTSTART:${dt(e.date, e.time)}`,
+        `DTEND:${dt(e.date, e.endTime || e.time || '10:00')}`,
+        `SUMMARY:${icsEscape(e.title)}`);
+      if (e.location) lines.push(`LOCATION:${icsEscape(e.location)}`);
+      if (e.notes) lines.push(`DESCRIPTION:${icsEscape(e.notes)}`);
+      lines.push('END:VEVENT');
+    }
+    lines.push('END:VCALENDAR');
+    return lines.join('\r\n') + '\r\n';
+  }
   const prettyDate = key => {
     const d = parseKey(key);
     return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
   };
   return { pad, keyOf, parseKey, addDays, sameDay, MONTHS, DAYS, monthGrid, weekOf,
            shiftMonth, holidayFor, NG_HOLIDAYS, CATEGORIES, validateEvent, byDateTime,
-           eventsOn, upcoming, searchEvents, dueSoon, monthStats, prettyDate };
+           eventsOn, upcoming, searchEvents, dueSoon, monthStats, prettyDate, toICS, icsEscape };
 });
