@@ -62,3 +62,15 @@ dialog label input,dialog label select,dialog label textarea{width:100%;margin-t
 .agenda-day{margin:0 0 18px}.agenda-day h4{margin:0 0 9px;color:var(--accent)}
 .weekgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
 @media(max-width:640px){.weekgrid{grid-template-columns:1fr}}
+
+/* Christmas seasonal theme (1-27 Dec, auto-off 28 Dec; see seasonal.js) */
+body.christmas-season{--accent:#d62828;--accent2:#2a9d4f}
+.seasonal-banner{position:relative;z-index:20;text-align:center;font-weight:700;
+  padding:10px 16px;color:#fff;background:linear-gradient(90deg,#14532d,#b91c1c 55%,#14532d);
+  border-bottom:3px solid #f2b705;letter-spacing:.01em}
+.seasonal-snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9998}
+.seasonal-snow span{position:absolute;top:-6vh;color:#fff;
+  text-shadow:0 0 4px rgba(90,130,180,.85);animation-name:seasonal-fall;
+  animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform}
+@keyframes seasonal-fall{from{transform:translate3d(0,-6vh,0)}to{transform:translate3d(2vw,108vh,0)}}
+@media (prefers-reduced-motion:reduce){.seasonal-snow{display:none}}

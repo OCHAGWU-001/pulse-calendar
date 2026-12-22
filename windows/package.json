@@ -1,0 +1,12 @@
+{
+  "name": "pulse-calendar-windows",
+  "version": "1.1.0",
+  "private": true,
+  "description": "OCHAGWU Pulse Calendar for Windows. Built by Isaac Ochagwu Ijachi.",
+  "scripts": {
+    "build": "bash build-windows.sh"
+  },
+  "devDependencies": {
+    "@neutralinojs/neu": "^11.8.0"
+  }
+}

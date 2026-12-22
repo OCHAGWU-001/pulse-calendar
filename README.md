@@ -50,3 +50,11 @@ Built by **Isaac Ochagwu Ijachi** 🇳🇬
 
 ## Portfolio
 Part of Isaac Ochagwu Ijachi's daily app builds (Dec 2026): vanilla JS offline-first app, shared core logic, Node tests, Android APK.
+
+## Version 1.1 — Christmas seasonal theme
+
+A festive Christmas theme (seasonal banner with countdown, holiday colours
+and gentle falling snow) appears automatically from **1 to 27 December** and
+switches itself off on **28 December** — same shared `seasonal.js` on
+Android and Windows, respecting reduced-motion settings. Core behaviour is
+unchanged. Version notes: "New in version 1.1: a festive Christmas theme with a seasonal banner, holiday colours and gentle falling snow from 1 to 27 December. It switches off automatically on 28 December. Everything else works exactly as before."
