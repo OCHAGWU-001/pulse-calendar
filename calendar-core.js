@@ -48,10 +48,21 @@
 
   function validateEvent(e) {
     const errors = [];
-    if (!e || !String(e.title || '').trim()) errors.push('Title is required.');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) errors.push('A valid date is required.');
-    if (e.time && !/^\d{2}:\d{2}$/.test(e.time)) errors.push('Time must be HH:MM.');
-    if (e.endTime && e.time && e.endTime <= e.time) errors.push('End time must be after start time.');
+    if (!e || typeof e !== 'object') return ['Title is required.', 'A valid date is required.'];
+    if (!String(e.title || '').trim()) errors.push('Title is required.');
+    // Shape alone is not enough: reject impossible dates (2026-02-30,
+    // 2026-13-01) that Date would silently roll into another month.
+    const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.date || '');
+    if (!dm || keyOf(new Date(+dm[1], +dm[2] - 1, +dm[3])) !== e.date)
+      errors.push('A valid date is required.');
+    const validTime = t => {
+      const m = /^(\d{2}):(\d{2})$/.exec(t || '');
+      return !!m && +m[1] <= 23 && +m[2] <= 59;
+    };
+    if (e.time && !validTime(e.time)) errors.push('Time must be HH:MM.');
+    if (e.endTime && !validTime(e.endTime)) errors.push('End time must be HH:MM.');
+    if (e.endTime && e.time && validTime(e.time) && validTime(e.endTime) && e.endTime <= e.time)
+      errors.push('End time must be after start time.');
     if (e.category && !CATEGORIES[e.category]) errors.push('Unknown category.');
     return errors;
   }
@@ -91,13 +102,23 @@
     .replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   function toICS(events, stamp) {
     const dt = (date, time) => date.replace(/-/g, '') + 'T' + (time || '09:00').replace(':', '') + '00';
+    // No end time: default to one hour after the start (09:00-10:00 when
+    // untimed) instead of a zero-duration event; rolls past midnight.
+    const endOf = e => {
+      if (e.endTime) return dt(e.date, e.endTime);
+      if (!e.time) return dt(e.date, '10:00');
+      const d = parseKey(e.date);
+      const [h, m] = e.time.split(':').map(Number);
+      d.setHours(h + 1, m, 0, 0);
+      return dt(keyOf(d), `${pad(d.getHours())}:${pad(d.getMinutes())}`);
+    };
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pulse Calendar//Isaac Ochagwu Ijachi//EN',
       'CALSCALE:GREGORIAN'];
     for (const e of [...events].sort(byDateTime)) {
       lines.push('BEGIN:VEVENT', `UID:${e.id}@pulse-calendar`,
         `DTSTAMP:${stamp || '20260101T000000Z'}`,
         `DTSTART:${dt(e.date, e.time)}`,
-        `DTEND:${dt(e.date, e.endTime || e.time || '10:00')}`,
+        `DTEND:${endOf(e)}`,
         `SUMMARY:${icsEscape(e.title)}`);
       if (e.location) lines.push(`LOCATION:${icsEscape(e.location)}`);
       if (e.notes) lines.push(`DESCRIPTION:${icsEscape(e.notes)}`);

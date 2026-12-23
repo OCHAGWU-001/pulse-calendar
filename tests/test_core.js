@@ -66,4 +66,121 @@ t('toICS builds a valid iCalendar with escaping', () => {
   assert.ok(ics.includes('SUMMARY:Class\\; CCE\\, 512'));
   assert.ok(ics.trimEnd().endsWith('END:VCALENDAR'));
 });
+/* Edge cases added 23 Dec 2026: month/year boundaries, leap rules,
+   impossible dates/times, .ics escaping/defaults, search/stats corners. */
+t('validateEvent never throws on junk input (JSON import safety)', () => {
+  for (const junk of [null, undefined, 42, 'x', []])
+    assert.ok(C.validateEvent(junk).length, String(junk));
+});
+t('validation rejects impossible dates, accepts leap day', () => {
+  for (const d of ['2026-02-30', '2026-02-29', '2026-04-31', '2026-13-01', '2026-00-10', '2026-12-00'])
+    assert.ok(C.validateEvent({ title: 'X', date: d }).length, d);
+  assert.deepStrictEqual(C.validateEvent({ title: 'X', date: '2028-02-29' }), []);
+});
+t('validation rejects impossible times and equal end time', () => {
+  const base = { title: 'X', date: '2026-12-18' };
+  assert.ok(C.validateEvent({ ...base, time: '24:00' }).length);
+  assert.ok(C.validateEvent({ ...base, time: '12:60' }).length);
+  assert.ok(C.validateEvent({ ...base, time: '10:00', endTime: '9pm' }).length);
+  assert.ok(C.validateEvent({ ...base, time: '10:00', endTime: '10:00' }).length);
+  assert.deepStrictEqual(C.validateEvent({ ...base, time: '23:59', endTime: '23:59' }).length, 1);
+  assert.deepStrictEqual(C.validateEvent({ ...base, time: '00:00', endTime: '23:59' }), []);
+});
+t('month grid: month starting on Sunday, century leap rules, year tail', () => {
+  const feb26 = C.monthGrid(2026, 1); // 1 Feb 2026 is a Sunday
+  assert.strictEqual(feb26[0].key, '2026-02-01');
+  assert.strictEqual(feb26.filter(c => c.inMonth).length, 28);
+  assert.strictEqual(C.monthGrid(2000, 1).filter(c => c.inMonth).length, 29);
+  assert.strictEqual(C.monthGrid(2100, 1).filter(c => c.inMonth).length, 28);
+  const dec = C.monthGrid(2026, 11);
+  assert.strictEqual(dec[41].key, '2027-01-09'); // grid tail crosses the year
+  assert.strictEqual(C.monthGrid(2027, 0)[0].key, '2026-12-27');
+});
+t('addDays / keyOf / parseKey across month, year and leap boundaries', () => {
+  assert.strictEqual(C.keyOf(C.addDays(C.parseKey('2026-12-31'), 1)), '2027-01-01');
+  assert.strictEqual(C.keyOf(C.addDays(C.parseKey('2027-01-01'), -1)), '2026-12-31');
+  assert.strictEqual(C.keyOf(C.addDays(C.parseKey('2028-02-28'), 1)), '2028-02-29');
+  assert.strictEqual(C.keyOf(C.addDays(C.parseKey('2026-03-01'), -1)), '2026-02-28');
+  assert.ok(C.sameDay(C.parseKey('2026-12-23'), new Date(2026, 11, 23, 23, 59)));
+  assert.ok(!C.sameDay(C.parseKey('2026-12-23'), C.parseKey('2026-12-24')));
+});
+t('shiftMonth with multi-year deltas; weekOf on Sunday/Saturday', () => {
+  assert.deepStrictEqual(C.shiftMonth(2026, 0, 13), { year: 2027, month: 1 });
+  assert.deepStrictEqual(C.shiftMonth(2026, 11, -13), { year: 2025, month: 10 });
+  assert.deepStrictEqual(C.shiftMonth(2026, 5, 0), { year: 2026, month: 5 });
+  assert.strictEqual(C.keyOf(C.weekOf(new Date(2026, 11, 13))[0]), '2026-12-13'); // Sunday itself
+  assert.strictEqual(C.keyOf(C.weekOf(new Date(2026, 11, 19))[6]), '2026-12-19'); // Saturday itself
+});
+t('all six fixed holidays resolve, ordinary days do not', () => {
+  assert.strictEqual(C.holidayFor('2027-01-01'), "New Year's Day");
+  assert.strictEqual(C.holidayFor('2027-05-01'), 'Workers\u2019 Day');
+  assert.strictEqual(C.holidayFor('2027-06-12'), 'Democracy Day');
+  assert.strictEqual(C.holidayFor('2027-12-26'), 'Boxing Day');
+  assert.strictEqual(C.holidayFor('2028-02-29'), null);
+});
+t('search covers notes/location case-insensitively, tolerates odd rows', () => {
+  const rows = [
+    { id: 'a', title: 'Meet', date: '2026-12-21', location: 'Bauchi GRA', notes: 'Bring the FILE' },
+    { id: 'b', title: 'Gym', date: '2026-12-21', category: 'bogus' }
+  ];
+  assert.deepStrictEqual(C.searchEvents(rows, 'bauchi').map(e => e.id), ['a']);
+  assert.deepStrictEqual(C.searchEvents(rows, 'file').map(e => e.id), ['a']);
+  assert.deepStrictEqual(C.searchEvents(rows, 'zzz'), []);
+  assert.deepStrictEqual(C.searchEvents([], 'x'), []);
+});
+t('monthStats: empty month, default category, no month-prefix bleed', () => {
+  assert.deepStrictEqual(C.monthStats(ev, 2027, 0), { total: 0, busyDays: 0, byCategory: {} });
+  const rows = [
+    { id: 'a', title: 'Jan', date: '2026-01-15' },
+    { id: 'b', title: 'Oct', date: '2026-10-15' },
+    { id: 'c', title: 'Jan2', date: '2026-01-15', category: 'work' }
+  ];
+  const s = C.monthStats(rows, 2026, 0);
+  assert.strictEqual(s.total, 2); assert.strictEqual(s.busyDays, 1);
+  assert.strictEqual(s.byCategory.personal, 1); assert.strictEqual(s.byCategory.work, 1);
+});
+t('upcoming default limit is 8 and today is included', () => {
+  const rows = Array.from({ length: 10 }, (_, i) =>
+    ({ id: String(i), title: 'E' + i, date: '2026-12-23', time: '0' + i + ':00' }));
+  assert.strictEqual(C.upcoming(rows, '2026-12-23').length, 8);
+  assert.strictEqual(C.upcoming(rows, '2026-12-24').length, 0);
+});
+t('dueSoon boundaries: exactly now, exactly at window edge, past midnight', () => {
+  const rows = [
+    { id: 'now', title: 'A', date: '2026-12-23', time: '23:45' },
+    { id: 'edge', title: 'B', date: '2026-12-24', time: '00:45' },
+    { id: 'late', title: 'C', date: '2026-12-24', time: '00:46' },
+    { id: 'past', title: 'D', date: '2026-12-23', time: '23:44' },
+    { id: 'untimed', title: 'E', date: '2026-12-24', time: '' }
+  ];
+  const now = new Date(2026, 11, 23, 23, 45);
+  assert.deepStrictEqual(C.dueSoon(rows, now, 60).map(e => e.id), ['now', 'edge']);
+});
+t('icsEscape escapes backslash first, then ; , and newlines', () => {
+  assert.strictEqual(C.icsEscape('a\\b;c,d\ne\r\nf'), 'a\\\\b\\;c\\,d\\ne\\nf');
+  assert.strictEqual(C.icsEscape(''), '');
+  assert.strictEqual(C.icsEscape(null), '');
+});
+t('toICS defaults: untimed 09:00-10:00, timed +1h, rolls past midnight', () => {
+  const ics = C.toICS([
+    { id: 'u', title: 'Untimed', date: '2026-12-20' },
+    { id: 't', title: 'Timed', date: '2026-12-20', time: '14:30' },
+    { id: 'n', title: 'Night', date: '2026-12-31', time: '23:30' }
+  ], '20261219T100000Z');
+  assert.ok(ics.includes('DTSTART:20261220T090000\r\nDTEND:20261220T100000'));
+  assert.ok(ics.includes('DTSTART:20261220T143000\r\nDTEND:20261220T153000'));
+  assert.ok(ics.includes('DTSTART:20261231T233000\r\nDTEND:20270101T003000'));
+  assert.ok(ics.endsWith('\r\n') && !/(?<!\r)\n/.test(ics)); // CRLF only
+});
+t('toICS of no events is still a valid empty calendar', () => {
+  const ics = C.toICS([], '20261219T100000Z');
+  assert.strictEqual(ics,
+    'BEGIN:VCALENDAR\r\nVERSION:2.0\r\n' +
+    'PRODID:-//Pulse Calendar//Isaac Ochagwu Ijachi//EN\r\n' +
+    'CALSCALE:GREGORIAN\r\nEND:VCALENDAR\r\n');
+});
+t('prettyDate on leap day and Christmas', () => {
+  assert.strictEqual(C.prettyDate('2028-02-29'), 'Tue, 29 February 2028');
+  assert.strictEqual(C.prettyDate('2026-12-25'), 'Fri, 25 December 2026');
+});
 console.log(`\n${n} tests passed`);
