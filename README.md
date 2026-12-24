@@ -32,7 +32,7 @@ build it with `android/build-apk.sh` (needs JDK 17 + Android SDK build-tools 34)
 ## Tests
 
 ```bash
-node tests/test_core.js     # 28 tests for the pure date/event logic
+node tests/test_core.js     # 30 tests for the pure date/event logic
 node tests/test_seasonal.js # 18 tests for the seasonal theme windows
 ```
 

@@ -183,4 +183,21 @@ t('prettyDate on leap day and Christmas', () => {
   assert.strictEqual(C.prettyDate('2028-02-29'), 'Tue, 29 February 2028');
   assert.strictEqual(C.prettyDate('2026-12-25'), 'Fri, 25 December 2026');
 });
+t('junk rows never crash sorting, search, stats or dueSoon', () => {
+  const rows = [
+    { id: '2', title: 'B', date: '2026-12-24', time: '09:00' },
+    { id: '1', date: '2026-12-24', time: '09:00' },          // no title
+    null, {}, { id: '3', title: 'No date', notes: 'hello' }
+  ];
+  assert.deepStrictEqual(C.upcoming(rows, '2026-12-24').map(e => e.id), ['1', '2']);
+  assert.deepStrictEqual(C.searchEvents(rows, 'hello').map(e => e.id), ['3']);
+  assert.strictEqual(C.monthStats(rows, 2026, 11).total, 2);
+  assert.deepStrictEqual(C.dueSoon(rows, new Date(2026, 11, 24, 8, 30), 60).map(e => e.id), ['1', '2']);
+});
+t('upcoming limit is clamped: 0, negative and NaN never slice from the end', () => {
+  const rows = [{ id: '1', title: 'A', date: '2026-12-24' }, { id: '2', title: 'B', date: '2026-12-25' }];
+  assert.strictEqual(C.upcoming(rows, '2026-12-24', 0).length, 0);
+  assert.strictEqual(C.upcoming(rows, '2026-12-24', -1).length, 0);
+  assert.strictEqual(C.upcoming(rows, '2026-12-24', NaN).length, 2); // falls back to default 8
+});
 console.log(`\n${n} tests passed`);

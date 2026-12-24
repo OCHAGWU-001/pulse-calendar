@@ -66,23 +66,27 @@
     if (e.category && !CATEGORIES[e.category]) errors.push('Unknown category.');
     return errors;
   }
+  // Tolerate junk/imported rows (missing title/date) instead of throwing
+  // mid-sort, which used to break upcoming/search for the whole list.
   const byDateTime = (a, b) =>
-    a.date.localeCompare(b.date) || (a.time || '99:99').localeCompare(b.time || '99:99') ||
-    a.title.localeCompare(b.title);
+    String(a.date || '').localeCompare(String(b.date || '')) ||
+    (a.time || '99:99').localeCompare(b.time || '99:99') ||
+    String(a.title || '').localeCompare(String(b.title || ''));
   const eventsOn = (events, key) => events.filter(e => e.date === key).sort(byDateTime);
   function upcoming(events, fromKey, limit = 8) {
-    return events.filter(e => e.date >= fromKey).sort(byDateTime).slice(0, limit);
+    const n = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 8;
+    return events.filter(e => e && e.date >= fromKey).sort(byDateTime).slice(0, n);
   }
   function searchEvents(events, query) {
     const q = String(query || '').trim().toLowerCase();
     if (!q) return [];
-    return events.filter(e => [e.title, e.notes, e.location, CATEGORIES[e.category]?.label]
+    return events.filter(e => e && [e.title, e.notes, e.location, CATEGORIES[e.category]?.label]
       .some(v => String(v || '').toLowerCase().includes(q))).sort(byDateTime);
   }
   /* Events starting within `withinMinutes` of `now` (for in-app reminders). */
   function dueSoon(events, now, withinMinutes = 60) {
     return events.filter(e => {
-      if (!e.time) return false;
+      if (!e || !e.time || !e.date) return false;
       const start = parseKey(e.date);
       const [h, m] = e.time.split(':').map(Number);
       start.setHours(h, m, 0, 0);
@@ -92,7 +96,7 @@
   }
   function monthStats(events, year, month) {
     const prefix = `${year}-${pad(month + 1)}-`;
-    const inMonth = events.filter(e => e.date.startsWith(prefix));
+    const inMonth = events.filter(e => e && typeof e.date === 'string' && e.date.startsWith(prefix));
     const byCategory = {};
     for (const e of inMonth) byCategory[e.category || 'personal'] = (byCategory[e.category || 'personal'] || 0) + 1;
     return { total: inMonth.length, busyDays: new Set(inMonth.map(e => e.date)).size, byCategory };
