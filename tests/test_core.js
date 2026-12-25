@@ -200,4 +200,9 @@ t('upcoming limit is clamped: 0, negative and NaN never slice from the end', () 
   assert.strictEqual(C.upcoming(rows, '2026-12-24', -1).length, 0);
   assert.strictEqual(C.upcoming(rows, '2026-12-24', NaN).length, 2); // falls back to default 8
 });
+t('eventsOn tolerates junk rows like the other queries', () => {
+  const rows = [null, undefined, {}, { id: '1', title: 'A', date: '2026-12-25', time: '09:00' }];
+  assert.deepStrictEqual(C.eventsOn(rows, '2026-12-25').map(e => e.id), ['1']);
+  assert.deepStrictEqual(C.eventsOn(rows, '2026-12-26'), []);
+});
 console.log(`\n${n} tests passed`);

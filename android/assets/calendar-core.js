@@ -72,7 +72,9 @@
     String(a.date || '').localeCompare(String(b.date || '')) ||
     (a.time || '99:99').localeCompare(b.time || '99:99') ||
     String(a.title || '').localeCompare(String(b.title || ''));
-  const eventsOn = (events, key) => events.filter(e => e.date === key).sort(byDateTime);
+  // Guard junk rows like upcoming/searchEvents do: a null imported row used
+  // to throw here and blank the whole month/day view.
+  const eventsOn = (events, key) => events.filter(e => e && e.date === key).sort(byDateTime);
   function upcoming(events, fromKey, limit = 8) {
     const n = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 8;
     return events.filter(e => e && e.date >= fromKey).sort(byDateTime).slice(0, n);
