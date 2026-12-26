@@ -205,4 +205,13 @@ t('eventsOn tolerates junk rows like the other queries', () => {
   assert.deepStrictEqual(C.eventsOn(rows, '2026-12-25').map(e => e.id), ['1']);
   assert.deepStrictEqual(C.eventsOn(rows, '2026-12-26'), []);
 });
+t('toICS skips junk rows instead of killing the whole export', () => {
+  const ics = C.toICS([null, undefined, {}, { id: 'x', title: 'No date' },
+    { id: 'bad', title: 'Impossible', date: '2026-02-30' },
+    { id: '1', title: 'Real', date: '2026-12-25', time: '09:00' }], '20261226T000000Z');
+  assert.strictEqual((ics.match(/BEGIN:VEVENT/g) || []).length, 1);
+  assert.ok(ics.includes('SUMMARY:Real'));
+  assert.ok(!ics.includes('Impossible'));
+  assert.ok(C.toICS(null, '20261226T000000Z').includes('END:VCALENDAR'));
+});
 console.log(`\n${n} tests passed`);

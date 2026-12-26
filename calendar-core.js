@@ -120,8 +120,15 @@
     };
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pulse Calendar//Isaac Ochagwu Ijachi//EN',
       'CALSCALE:GREGORIAN'];
-    for (const e of [...events].sort(byDateTime)) {
-      lines.push('BEGIN:VEVENT', `UID:${e.id}@pulse-calendar`,
+    // Skip junk/imported rows (null, missing or impossible date) like the
+    // other queries do: one bad row used to throw and kill the whole export.
+    const valid = (Array.isArray(events) ? events : []).filter(e => {
+      if (!e || typeof e !== 'object') return false;
+      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.date || '');
+      return !!dm && keyOf(new Date(+dm[1], +dm[2] - 1, +dm[3])) === e.date;
+    });
+    for (const e of valid.sort(byDateTime)) {
+      lines.push('BEGIN:VEVENT', `UID:${e.id || 'event'}@pulse-calendar`,
         `DTSTAMP:${stamp || '20260101T000000Z'}`,
         `DTSTART:${dt(e.date, e.time)}`,
         `DTEND:${endOf(e)}`,
